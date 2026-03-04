@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grep Bot - AI-Powered Log & Text Analysis</title>
+    <link rel="icon" href="/favicon.png">
+    <link rel="stylesheet" href="/css/styles.css?v=2">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="header-brand">
+                <img src="/favicon.png" alt="Logo" class="header-logo">
+                <h1>&gt;_ Grep Bot</h1>
+            </div>
+            <p>AI-powered log analysis and text processing</p>
+            <div class="session-info">
+                <span id="session-status">Initializing...</span>
+            </div>
+            <button id="theme-toggle" class="theme-toggle-btn" title="Toggle theme">☀</button>
+        </header>
+
+        <!-- Main content -->
+        <div class="main-content">
+            <!-- Left: Files Section -->
+            <div class="left-panel">
+                <!-- Upload -->
+                <div class="section upload-section">
+                    <h2>Upload Files</h2>
+                    <div id="drop-zone" class="drop-zone">
+                        <div class="drop-zone-text">
+                            <p>Drag &amp; drop files here</p>
+                            <p>or</p>
+                            <button id="browse-btn" class="btn btn-secondary">Browse Files</button>
+                            <input type="file" id="file-input" multiple style="display: none;">
+                        </div>
+                    </div>
+                    <div id="upload-progress" class="upload-progress" style="display: none;">
+                        <div class="progress-bar">
+                            <div id="upload-progress-bar" class="progress-fill"></div>
+                        </div>
+                        <span id="upload-status"></span>
+                    </div>
+                    <div class="uploaded-files">
+                        <h3>Uploaded Files</h3>
+                        <ul id="uploaded-files-list"></ul>
+                    </div>
+                </div>
+
+                <!-- Output Files -->
+                <div class="section output-section">
+                    <h2>Output Files</h2>
+                    <div class="output-files">
+                        <ul id="output-files-list"></ul>
+                    </div>
+                    <div id="empty-output" class="empty-state">
+                        <p>No output files yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle: Console -->
+            <div class="section console-section">
+                <h2>Console</h2>
+                <div id="console-output" class="console-output"></div>
+            </div>
+
+            <!-- Right: Chat -->
+            <div class="section chat-section">
+                <h2>Chat</h2>
+                <div id="chat-messages" class="chat-messages"></div>
+                <div class="chat-input-container">
+                    <textarea
+                        id="chat-input"
+                        placeholder="Ask me to analyze your files..."
+                        rows="3"
+                    ></textarea>
+                    <button id="send-btn" class="btn btn-primary">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/js/api.js?v=2"></script>
+    <script src="/js/upload.js?v=2"></script>
+    <script src="/js/chat.js?v=2"></script>
+    <script src="/js/app.js?v=2"></script>
+</body>
+</html>

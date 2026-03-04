@@ -1,0 +1,46 @@
+services:
+  # Nginx frontend
+  nginx:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "4547:80"
+    depends_on:
+      - backend
+    networks:
+      - grep-net
+    restart: unless-stopped
+
+  # Go backend service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "4548:8081"
+    volumes:
+      # Mount Docker socket to create tool containers
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Mount sessions directory for file storage
+      - ./sessions:/app/sessions
+    environment:
+      - SERVER_PORT=8081
+      - OLLAMA_URL=http://192.168.0.60:11434
+      - SESSION_TIMEOUT=30m
+      - MAX_FILE_SIZE=104857600
+      - TOOL_IMAGE=ubuntu:latest
+      - CONTAINER_CPUS=1
+      - CONTAINER_MEMORY=512m
+      - MAX_CONTAINERS=50
+      - CLEANUP_INTERVAL=5m
+      - COMMAND_TIMEOUT=2m
+      - SESSIONS_DIR=/app/sessions
+      - HOST_SESSIONS_DIR=/home/me/docker/grep-bot/sessions
+    networks:
+      - grep-net
+    restart: unless-stopped
+
+networks:
+  grep-net:
+    driver: bridge

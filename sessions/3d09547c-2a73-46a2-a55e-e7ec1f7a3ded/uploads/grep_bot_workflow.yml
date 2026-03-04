@@ -1,0 +1,459 @@
+app:
+  name: Grep Bot
+  description: Text analysis using grep, sed, wc, diff and other CLI tools
+  mode: workflow
+  icon: 🔍
+  icon_background: '#FFEAD5'
+  use_icon_as_answer_icon: false
+
+dependencies: []
+kind: app
+version: 0.3.1
+
+workflow:
+  conversation_variables: []
+  environment_variables: []
+
+  features:
+    file_upload:
+      enabled: false
+    opening_statement: ''
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+
+  graph:
+    edges:
+      - id: '1739475600001-edge-1'
+        source: '1739475600001'
+        sourceHandle: source
+        target: '1739475600002'
+        targetHandle: target
+        type: custom
+        data:
+          sourceType: start
+          targetType: llm
+          isInIteration: false
+          isInLoop: false
+        zIndex: 0
+
+      - id: '1739475600002-edge-2'
+        source: '1739475600002'
+        sourceHandle: source
+        target: '1739475600003'
+        targetHandle: target
+        type: custom
+        data:
+          sourceType: llm
+          targetType: code
+          isInIteration: false
+          isInLoop: false
+        zIndex: 0
+
+      - id: '1739475600003-edge-3'
+        source: '1739475600003'
+        sourceHandle: source
+        target: '1739475600004'
+        targetHandle: target
+        type: custom
+        data:
+          sourceType: code
+          targetType: llm
+          isInIteration: false
+          isInLoop: false
+        zIndex: 0
+
+      - id: '1739475600004-edge-4'
+        source: '1739475600004'
+        sourceHandle: source
+        target: '1739475600005'
+        targetHandle: target
+        type: custom
+        data:
+          sourceType: llm
+          targetType: end
+          isInIteration: false
+          isInLoop: false
+        zIndex: 0
+
+    nodes:
+      # START NODE
+      - id: '1739475600001'
+        type: custom
+        data:
+          type: start
+          title: Start
+          desc: User provides text data and analysis request
+          variables:
+            - variable: data
+              label: Text Data
+              type: paragraph
+              required: true
+              max_length: null
+              options: []
+            - variable: query
+              label: Analysis Request
+              type: text-input
+              required: true
+              max_length: null
+              options: []
+        position:
+          x: 30
+          y: 200
+        positionAbsolute:
+          x: 30
+          y: 200
+        height: 140
+        width: 244
+        sourcePosition: right
+        targetPosition: left
+
+      # LLM NODE - Command Generator
+      - id: '1739475600002'
+        type: custom
+        data:
+          type: llm
+          title: Command Generator
+          desc: Generate CLI command from user request
+          model:
+            provider: openai
+            name: gpt-4o-mini
+            mode: chat
+            completion_params:
+              temperature: 0.1
+              max_tokens: 512
+              top_p: 1
+              frequency_penalty: 0
+              presence_penalty: 0
+
+          prompt_template:
+            - role: system
+              text: |
+                You are a CLI command generator for text analysis tools.
+
+                Available tools: grep, sed, wc, diff, awk, cut, sort, uniq, tr, head, tail
+
+                The user's text data will be stored in a file at the path INPUT_FILE.
+
+                Your task:
+                - Generate ONLY the command, nothing else
+                - Use INPUT_FILE as the placeholder for the data file
+                - Ensure the command is safe (no rm, dd, format, chmod, chown, mkfs, or destructive operations)
+                - Use appropriate flags for human-readable output
+                - Keep commands simple and effective
+
+                Examples:
+                - "count lines" → wc -l INPUT_FILE
+                - "find errors" → grep -i "error" INPUT_FILE
+                - "count unique words" → tr ' ' '\n' < INPUT_FILE | sort | uniq -c
+                - "replace foo with bar" → sed 's/foo/bar/g' INPUT_FILE
+                - "show first 10 lines" → head -n 10 INPUT_FILE
+                - "count word occurrences" → grep -o -w "word" INPUT_FILE | wc -l
+                - "sort lines alphabetically" → sort INPUT_FILE
+                - "remove duplicate lines" → sort INPUT_FILE | uniq
+                - "count characters" → wc -m INPUT_FILE
+                - "show lines containing pattern" → grep "pattern" INPUT_FILE
+
+            - role: user
+              text: |
+                Analysis request: {{#1739475600001.query#}}
+
+                Generate the appropriate command:
+
+          vision:
+            enabled: false
+            configs:
+              variable_selector: []
+
+          memory:
+            enabled: false
+            window:
+              enabled: false
+              size: 50
+
+          context:
+            enabled: false
+            variable_selector: []
+
+          structured_output:
+            enabled: false
+
+        position:
+          x: 324
+          y: 200
+        positionAbsolute:
+          x: 324
+          y: 200
+        height: 98
+        width: 244
+        sourcePosition: right
+        targetPosition: left
+
+      # CODE NODE - CLI Executor
+      - id: '1739475600003'
+        type: custom
+        data:
+          type: code
+          title: CLI Executor
+          desc: Execute the generated command safely
+          code_language: python3
+          code: |
+            import subprocess
+            import tempfile
+            import os
+
+            def main(data: str, command: str, query: str) -> dict:
+                """
+                Execute CLI command on user data
+
+                Args:
+                    data: User's text data
+                    command: CLI command to execute
+                    query: User's original request
+
+                Returns:
+                    Dictionary with analysis results
+                """
+                # Validate command doesn't contain dangerous operations
+                dangerous_patterns = [
+                    'rm ', 'dd ', '> /', 'chmod', 'chown',
+                    'mkfs', 'format', 'kill', 'shutdown', 'reboot',
+                    '&&', '||', ';', '|&', '$(', '`'
+                ]
+
+                # Allow only safe piping
+                safe_command = command.strip()
+                has_pipe = '|' in safe_command
+
+                # Check for dangerous patterns (excluding simple pipes)
+                for pattern in dangerous_patterns:
+                    if pattern in safe_command.lower() and pattern != '|':
+                        return {
+                            "success": False,
+                            "result": f"⚠️ Command rejected: Contains potentially dangerous operation '{pattern}'",
+                            "command": safe_command,
+                            "query": query
+                        }
+
+                # Create temporary file with user data
+                try:
+                    with tempfile.NamedTemporaryFile(mode='w', delete=False, suffix='.txt', encoding='utf-8') as f:
+                        f.write(data)
+                        temp_file = f.name
+
+                    # Replace INPUT_FILE placeholder with actual file path
+                    cmd = safe_command.replace('INPUT_FILE', temp_file)
+
+                    # Execute command
+                    result = subprocess.run(
+                        cmd,
+                        shell=True,
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                        encoding='utf-8',
+                        errors='replace'
+                    )
+
+                    # Clean up temp file
+                    try:
+                        os.unlink(temp_file)
+                    except:
+                        pass
+
+                    # Return results
+                    if result.returncode == 0:
+                        output = result.stdout.strip() if result.stdout else "(no output)"
+                        return {
+                            "success": True,
+                            "result": output,
+                            "command": cmd,
+                            "query": query
+                        }
+                    else:
+                        return {
+                            "success": False,
+                            "result": result.stderr.strip() if result.stderr else "Command failed with no error message",
+                            "command": cmd,
+                            "query": query
+                        }
+
+                except subprocess.TimeoutExpired:
+                    return {
+                        "success": False,
+                        "result": "⏱️ Command timed out (>30s)",
+                        "command": cmd if 'cmd' in locals() else safe_command,
+                        "query": query
+                    }
+                except Exception as e:
+                    return {
+                        "success": False,
+                        "result": f"❌ Error: {str(e)}",
+                        "command": safe_command,
+                        "query": query
+                    }
+
+          outputs:
+            success:
+              type: boolean
+              children: null
+            result:
+              type: string
+              children: null
+            command:
+              type: string
+              children: null
+            query:
+              type: string
+              children: null
+
+          variables:
+            - variable: data
+              value_selector:
+                - '1739475600001'
+                - data
+            - variable: command
+              value_selector:
+                - '1739475600002'
+                - text
+            - variable: query
+              value_selector:
+                - '1739475600001'
+                - query
+
+        position:
+          x: 618
+          y: 200
+        positionAbsolute:
+          x: 618
+          y: 200
+        height: 54
+        width: 244
+        sourcePosition: right
+        targetPosition: left
+
+      # LLM NODE - Result Formatter
+      - id: '1739475600004'
+        type: custom
+        data:
+          type: llm
+          title: Result Formatter
+          desc: Format results in user-friendly way
+          model:
+            provider: openai
+            name: gpt-4o-mini
+            mode: chat
+            completion_params:
+              temperature: 0.3
+              max_tokens: 1024
+              top_p: 1
+              frequency_penalty: 0
+              presence_penalty: 0
+
+          prompt_template:
+            - role: system
+              text: |
+                Format CLI command results in a clear, user-friendly way.
+
+                Guidelines:
+                - Start with a brief summary of what was found/done
+                - Present the actual results clearly
+                - Show the command that was executed (in a code block)
+                - If the command failed, explain why and suggest alternatives
+                - Use markdown formatting for readability
+                - Keep it concise but informative
+
+            - role: user
+              text: |
+                User's original question: {{#1739475600003.query#}}
+
+                Command executed: {{#1739475600003.command#}}
+
+                Success: {{#1739475600003.success#}}
+
+                Results:
+                {{#1739475600003.result#}}
+
+                Please format this in a user-friendly way:
+
+          vision:
+            enabled: false
+            configs:
+              variable_selector: []
+
+          memory:
+            enabled: false
+            window:
+              enabled: false
+              size: 50
+
+          context:
+            enabled: false
+            variable_selector: []
+
+          structured_output:
+            enabled: false
+
+        position:
+          x: 912
+          y: 200
+        positionAbsolute:
+          x: 912
+          y: 200
+        height: 98
+        width: 244
+        sourcePosition: right
+        targetPosition: left
+
+      # END NODE
+      - id: '1739475600005'
+        type: custom
+        data:
+          type: end
+          title: End
+          desc: Return formatted results
+          outputs:
+            - variable: formatted_result
+              value_type: string
+              value_selector:
+                - '1739475600004'
+                - text
+            - variable: raw_result
+              value_type: string
+              value_selector:
+                - '1739475600003'
+                - result
+            - variable: command_used
+              value_type: string
+              value_selector:
+                - '1739475600003'
+                - command
+            - variable: success
+              value_type: boolean
+              value_selector:
+                - '1739475600003'
+                - success
+
+        position:
+          x: 1206
+          y: 200
+        positionAbsolute:
+          x: 1206
+          y: 200
+        height: 140
+        width: 244
+        sourcePosition: right
+        targetPosition: left
+
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.7
